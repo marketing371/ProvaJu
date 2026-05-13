@@ -1,0 +1,106 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model Agente {
+  id         String   @id @default(cuid())
+  nome       String
+  telegramId String?  @unique
+  codiceZeus String   @unique
+  perimetro  String[] // codici cliente assegnati
+  attivo     Boolean  @default(true)
+  ordini     Ordine[]
+  createdAt  DateTime @default(now())
+}
+
+model Ordine {
+  id            String       @id @default(cuid())
+  codiceZeus    String? // id ordine in Zeus dopo import
+  agenteId      String
+  agente        Agente       @relation(fields: [agenteId], references: [id])
+  codiceCliente String
+  stato         StatoOrdine  @default(BOZZA)
+  righe         RigaOrdine[]
+  totale        Decimal      @default(0)
+  note          String?
+  proforma      Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  importatoZeus DateTime?
+}
+
+enum StatoOrdine {
+  BOZZA
+  CONFERMATO
+  IMPORTATO_ZEUS
+  IN_PRODUZIONE
+  EVASO
+  SPEDITO
+}
+
+model RigaOrdine {
+  id             String  @id @default(cuid())
+  ordineId       String
+  ordine         Ordine  @relation(fields: [ordineId], references: [id])
+  codiceArticolo String
+  descrizione    String
+  quantita       Decimal
+  prezzoUnitario Decimal
+  scontoPerc     Decimal @default(0)
+  totaleRiga     Decimal
+}
+
+model CondizioneCommerciale {
+  id             String     @id @default(cuid())
+  codiceCliente  String
+  codiceArticolo String? // null = su tutto il catalogo
+  tipoSconto     TipoSconto
+  valore         Decimal
+  validoDal      DateTime
+  validoAl       DateTime?
+  attiva         Boolean    @default(true)
+}
+
+enum TipoSconto {
+  CANALE_1
+  CANALE_2
+  CANALE_3
+  DEDICATO
+  PROMO_TEMPORANEA
+}
+
+model SessioneBot {
+  id             String   @id @default(cuid())
+  telegramChatId String
+  agenteId       String?
+  tipo           TipoBot // AGENTE o CUSTOMER_CARE
+  contesto       Json // stato conversazione
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+enum TipoBot {
+  AGENTE
+  CUSTOMER_CARE
+}
+
+model rag_documents {
+  id          Int      @id @default(autoincrement())
+  source_type String   @db.VarChar(50)
+  source_id   String?  @db.VarChar(100)
+  content     String   @db.Text
+  metadata    Json?    @default("{}")
+  embedding   Unsupported("vector(1536)")?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([embedding])
+  @@index([source_type])
+}
